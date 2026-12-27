@@ -1,5 +1,6 @@
 
 import streamlit as st
+from google import genai
 import json
 from datetime import datetime
 
@@ -139,6 +140,9 @@ with tab_create:
 
     # ---------- ОБРАБОТКА ----------
 
+
+    # ---------- ОБРАБОТКА И ГЕНЕРАЦИЯ ----------
+
     if submitted:
 
         if not name.strip():
@@ -152,90 +156,106 @@ with tab_create:
             prompt = f"""
 Ты профессиональный специалист по коммерческому контенту.
 
-ТВОЯ ЗАДАЧА:
+ЗАДАЧА:
 {content_types[content_type]}
 
-ИНФОРМАЦИЯ О ПРОЕКТЕ:
-
+ИНФОРМАЦИЯ:
 Название: {name}
-Компания или производитель: {brand or "Не указано"}
+Производитель: {brand or "Не указано"}
 Целевая аудитория: {audience or "Не указана"}
-Характеристики и факты: {facts}
+Факты и характеристики: {facts}
 Цена: {price or "Не указана"}
-Недостатки и ограничения: {defects or "Не указаны"}
+Недостатки: {defects or "Не указаны"}
+Площадка: {platform}
+Стиль: {tone}
 
-ПЛОЩАДКА:
-{platform}
+СТРОГИЕ ПРАВИЛА:
+1. Никогда не выдумывай характеристики.
+2. Не утверждай, что функции исправны, если это не подтверждено.
+3. Не скрывай недостатки.
+4. Не придумывай комплектацию и историю ремонта.
+5. Если данных недостаточно, укажи это или задай вопросы.
+6. Создай грамотный и привлекательный материал.
+7. Не используй ложные гарантии.
 
-СТИЛЬ:
-{tone}
-
-ТРЕБОВАНИЯ:
-
-1. Не выдумывай характеристики и факты.
-2. Не скрывай указанные недостатки.
-3. Не добавляй неподтвержденные обещания.
-4. Пиши грамотно и естественно.
-5. Учитывай целевую аудиторию.
-6. Адаптируй текст под выбранную площадку.
-7. Избегай навязчивой рекламы.
-8. Не используй ложные гарантии.
-9. Если информации недостаточно, задай уточняющие вопросы.
-10. Создай готовый коммерческий материал.
-
-РЕЗУЛЬТАТ:
-
-Сначала подготовь основной текст.
-Затем предложи подходящий заголовок.
-В конце добавь рекомендации по улучшению материала,
-если они действительно необходимы.
-
-Работай профессионально, честно и убедительно.
+Подготовь готовый коммерческий текст.
 """
 
-            result = {
-                "date": datetime.now().strftime(
-                    "%d.%m.%Y %H:%M"
-                ),
-                "type": content_type,
-                "name": name,
-                "platform": platform,
-                "tone": tone,
-                "prompt": prompt,
-                "facts": facts,
-                "price": price
-            }
+            try:
+                # Получаем секретный ключ
+                api_key = st.secrets["GEMINI_API_KEY"]
 
-            st.session_state.history.insert(0, result)
+                # Создаём подключение к Gemini
+                client = genai.Client(api_key=api_key)
 
-            st.session_state.last_result = result
+                # Отправляем запрос нейросети
+                with st.spinner("Gemini создаёт твой контент..."):
 
-            st.success("Контент успешно подготовлен!")
+                    response = client.models.generate_content(
+                        model="gemini-3.5-flash-lite",
+                        contents=prompt
+                    )
 
-    # ---------- РЕЗУЛЬТАТ ----------
+                    generated_text = response.text
+
+                if not generated_text:
+                    st.error("Gemini не вернул текст. Попробуй ещё раз.")
+
+                else:
+
+                    result = {
+                        "date": datetime.now().strftime(
+                            "%d.%m.%Y %H:%M"
+                        ),
+                        "type": content_type,
+                        "name": name,
+                        "platform": platform,
+                        "tone": tone,
+                        "prompt": prompt,
+                        "generated_text": generated_text,
+                        "facts": facts,
+                        "price": price
+                    }
+
+                    st.session_state.history.insert(0, result)
+                    st.session_state.last_result = result
+
+                    st.success("Gemini успешно создал контент!")
+
+            except Exception as e:
+                st.error("Не удалось подключиться к Gemini.")
+                st.caption(
+                    "Проверь API-ключ, доступность модели "
+                    "и настройки приложения."
+                )
+                st.code(str(e))
+
+    # ---------- ПОКАЗ РЕЗУЛЬТАТА ----------
 
     if st.session_state.last_result:
 
+        result = st.session_state.last_result
+
         st.divider()
-        st.header("2. Готовый запрос")
+        st.header("3. Готовый контент от Gemini")
 
-        st.caption(
-            "Скопируй запрос и передай его ChatGPT "
-            "для получения готового текста."
-        )
-
-        st.code(
-            st.session_state.last_result["prompt"],
-            language="text"
+        st.text_area(
+            "Результат генерации",
+            value=result["generated_text"],
+            height=350
         )
 
         st.download_button(
-            "📥 Скачать запрос TXT",
-            data=st.session_state.last_result["prompt"],
-            file_name="ai_digital_studio_prompt.txt",
+            "📥 Скачать готовый текст TXT",
+            data=result["generated_text"],
+            file_name="ai_digital_studio_result.txt",
             mime="text/plain",
             use_container_width=True
         )
+
+        with st.expander("Посмотреть исходный запрос"):
+            st.code(result["prompt"], language="text")
+
 
 # =====================================
 # ВКЛАДКА 2. ИСТОРИЯ
