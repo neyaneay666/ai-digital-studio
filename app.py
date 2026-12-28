@@ -345,7 +345,99 @@ with tab_create:
                     key=f"download_variant_{number}"
 
                 )
+                # ---------- ОЦЕНКА КАЧЕСТВА ----------
 
+                result.setdefault("assessments", {})
+
+                if st.button(
+                    "🔍 Оценить качество",
+                    key=f"evaluate_variant_{number}",
+                    use_container_width=True
+                ):
+
+                    evaluation_prompt = f"""
+Ты профессиональный редактор коммерческого контента.
+
+Твоя задача — объективно оценить готовый текст.
+
+ИСХОДНОЕ ЗАДАНИЕ:
+{result["prompt"]}
+
+ТЕКСТ ДЛЯ ПРОВЕРКИ:
+{variant_text}
+
+ОЦЕНИ ТЕКСТ ПО ПЯТИ КРИТЕРИЯМ:
+
+1. Достоверность — от 1 до 10.
+2. Полнота — от 1 до 10.
+3. Привлекательность — от 1 до 10.
+4. Читаемость — от 1 до 10.
+5. Готовность к публикации — от 1 до 10.
+
+ВАЖНЫЕ ПРАВИЛА:
+- Проверяй соответствие исходным данным.
+- Отмечай неподтверждённые утверждения.
+- Не считай отсутствие неизвестных характеристик ошибкой.
+- Не предлагай добавлять выдуманные преимущества.
+- Учитывай указанную площадку и тип контента.
+- Будь объективным, не завышай оценки.
+
+ФОРМАТ ОТВЕТА:
+
+ОБЩАЯ ОЦЕНКА: X/10
+
+ДОСТОВЕРНОСТЬ: X/10
+ПОЛНОТА: X/10
+ПРИВЛЕКАТЕЛЬНОСТЬ: X/10
+ЧИТАЕМОСТЬ: X/10
+ГОТОВНОСТЬ К ПУБЛИКАЦИИ: X/10
+
+СИЛЬНЫЕ СТОРОНЫ:
+Перечисли достоинства текста.
+
+НЕДОСТАТКИ:
+Укажи конкретные проблемы, если они есть.
+
+РЕКОМЕНДАЦИИ:
+Предложи, что можно улучшить.
+
+ИТОГ:
+Можно ли публиковать текст без изменений?
+"""
+
+                    try:
+                        api_key = st.secrets["GEMINI_API_KEY"]
+                        client = genai.Client(api_key=api_key)
+
+                        with st.spinner("Gemini проверяет текст..."):
+
+                            evaluation_response = client.models.generate_content(
+                                model="gemini-3.5-flash-lite",
+                                contents=evaluation_prompt
+                            )
+
+                        evaluation_text = evaluation_response.text
+
+                        if evaluation_text:
+                            result["assessments"][number] = evaluation_text
+                            st.success("Оценка готова!")
+                        else:
+                            st.warning("Gemini не вернул оценку.")
+
+                    except Exception:
+                        st.error(
+                            "Не удалось оценить текст. "
+                            "Проверь подключение к Gemini."
+                        )
+
+                # Показываем сохранённую оценку
+                if number in result["assessments"]:
+
+                    with st.expander(
+                        "📊 Результаты оценки качества",
+                        expanded=True
+                    ):
+                        st.markdown(result["assessments"][number])
         # Исходный запрос
 
         with st.expander("Посмотреть исходный запрос"):
