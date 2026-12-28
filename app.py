@@ -517,7 +517,7 @@ with tab_create:
 
                 # ---------- ПОКАЗ УЛУЧШЕННОЙ ВЕРСИИ ----------
 
-                                if number in result["improvements"]:
+                if number in result["improvements"]:
 
                     st.divider()
                     st.subheader("✨ Улучшенная версия")
