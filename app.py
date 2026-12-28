@@ -517,7 +517,7 @@ with tab_create:
 
                 # ---------- ПОКАЗ УЛУЧШЕННОЙ ВЕРСИИ ----------
 
-                if number in result["improvements"]:
+                                if number in result["improvements"]:
 
                     st.divider()
                     st.subheader("✨ Улучшенная версия")
@@ -537,9 +537,10 @@ with tab_create:
                         use_container_width=True,
                         key=f"download_improved_{number}"
                     )
-                                        result.setdefault("improvement_assessments", {})
 
-                if st.button(
+                    result.setdefault("improvement_assessments", {})
+
+                    if st.button(
                         "🔄 Повторно оценить качество",
                         key=f"reassess_variant_{number}",
                         use_container_width=True
