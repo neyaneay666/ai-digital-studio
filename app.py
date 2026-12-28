@@ -430,7 +430,10 @@ with tab_create:
                             "Проверь подключение к Gemini."
                         )
 
-                # Показываем сохранённую оценку
+                                # ---------- УЛУЧШЕНИЕ ТЕКСТА ----------
+
+                result.setdefault("improvements", {})
+
                 if number in result["assessments"]:
 
                     with st.expander(
@@ -438,6 +441,96 @@ with tab_create:
                         expanded=True
                     ):
                         st.markdown(result["assessments"][number])
+
+                    if st.button(
+                        "✨ Улучшить текст",
+                        key=f"improve_variant_{number}",
+                        use_container_width=True
+                    ):
+
+                        improvement_prompt = f"""
+Ты профессиональный редактор коммерческого контента.
+
+Твоя задача — улучшить готовый текст на основе оценки.
+
+ИСХОДНОЕ ЗАДАНИЕ:
+{result["prompt"]}
+
+ПЕРВОНАЧАЛЬНЫЙ ТЕКСТ:
+{variant_text}
+
+ОЦЕНКА И РЕКОМЕНДАЦИИ:
+{result["assessments"][number]}
+
+ПРАВИЛА:
+1. Исправь выявленные недостатки.
+2. Учти рекомендации редактора.
+3. Сохрани все подтверждённые факты.
+4. Не выдумывай характеристики.
+5. Не скрывай недостатки товара.
+6. Не добавляй неподтверждённые обещания.
+7. Сохрани назначение и стиль исходного варианта.
+8. Сделай текст максимально качественным и готовым к публикации.
+
+Выведи только улучшенный текст без пояснений.
+"""
+
+                        try:
+                            api_key = st.secrets["GEMINI_API_KEY"]
+                            client = genai.Client(api_key=api_key)
+
+                            with st.spinner(
+                                "Gemini улучшает текст..."
+                            ):
+
+                                improvement_response = client.models.generate_content(
+                                    model="gemini-3.5-flash-lite",
+                                    contents=improvement_prompt
+                                )
+
+                            improved_text = improvement_response.text
+
+                            if improved_text:
+
+                                result["improvements"][number] = improved_text
+
+                                st.success(
+                                    "Текст успешно улучшен!"
+                                )
+
+                            else:
+                                st.warning(
+                                    "Gemini не вернул улучшенный текст."
+                                )
+
+                        except Exception:
+                            st.error(
+                                "Не удалось улучшить текст. "
+                                "Проверь подключение к Gemini."
+                            )
+
+                # ---------- ПОКАЗ УЛУЧШЕННОЙ ВЕРСИИ ----------
+
+                if number in result["improvements"]:
+
+                    st.divider()
+                    st.subheader("✨ Улучшенная версия")
+
+                    improved_text = result["improvements"][number]
+
+                    st.code(
+                        improved_text,
+                        language="text"
+                    )
+
+                    st.download_button(
+                        "📥 Скачать улучшенный текст",
+                        data=improved_text,
+                        file_name=f"improved_variant_{number}.txt",
+                        mime="text/plain",
+                        use_container_width=True,
+                        key=f"download_improved_{number}"
+                    )
         # Исходный запрос
 
         with st.expander("Посмотреть исходный запрос"):
