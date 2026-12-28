@@ -537,6 +537,53 @@ with tab_create:
                         use_container_width=True,
                         key=f"download_improved_{number}"
                     )
+                                        result.setdefault("improvement_assessments", {})
+
+                    if st.button(
+                        "🔄 Повторно оценить качество",
+                        key=f"reassess_variant_{number}",
+                        use_container_width=True
+                    ):
+                        reassessment_prompt = f"""
+Ты профессиональный редактор коммерческих текстов.
+
+Оцени улучшенный текст по пяти критериям:
+1. Достоверность — соответствие исходным фактам.
+2. Полнота — сохранение важной информации.
+3. Привлекательность — интерес для потенциального покупателя.
+4. Читаемость — понятность и структура.
+5. Готовность к публикации.
+
+Исходный запрос:
+{result["prompt"]}
+
+Улучшенный текст:
+{improved_text}
+
+Для каждого критерия поставь оценку от 1 до 10.
+Объясни оценки, укажи оставшиеся недостатки.
+В конце укажи общую оценку от 1 до 10.
+
+Не придумывай факты и не требуй рекламных обещаний.
+"""
+
+                        with st.spinner("Повторно оцениваем текст..."):
+                            try:
+                                response = client.models.generate_content(
+                                    model="gemini-3.5-flash-lite",
+                                    contents=reassessment_prompt
+                                )
+
+                                result["improvement_assessments"][number] = response.text
+
+                            except Exception as e:
+                                st.error(f"Ошибка повторной оценки: {e}")
+
+                    if number in result["improvement_assessments"]:
+                        with st.expander("📊 Повторная оценка улучшенного текста"):
+                            st.markdown(
+                                result["improvement_assessments"][number]
+                            )
         # Исходный запрос
 
         with st.expander("Посмотреть исходный запрос"):
