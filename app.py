@@ -539,7 +539,7 @@ with tab_create:
                     )
                                         result.setdefault("improvement_assessments", {})
 
-                    if st.button(
+                if st.button(
                         "🔄 Повторно оценить качество",
                         key=f"reassess_variant_{number}",
                         use_container_width=True
