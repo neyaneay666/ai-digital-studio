@@ -1,4 +1,4 @@
-
+import re
 import streamlit as st
 from google import genai
 import json
@@ -252,28 +252,104 @@ with tab_create:
 
     # ---------- ПОКАЗ РЕЗУЛЬТАТА ----------
 
+     # ---------- ПОКАЗ РЕЗУЛЬТАТОВ ----------
+
     if st.session_state.last_result:
 
         result = st.session_state.last_result
 
+        generated_text = result["generated_text"]
+
         st.divider()
+
         st.header("3. Готовый контент от Gemini")
 
-        st.text_area(
-            "Результат генерации",
-            value=result["generated_text"],
-            height=350
+        # Находим заголовки трёх вариантов
+
+        pattern = (
+
+            r"(?im)^\s*ВАРИАНТ\s*([123])\s*[—–-]\s*"
+
+            r"(НЕЙТРАЛЬНЫЙ|ПРОДАЮЩИЙ|КРАТКИЙ)\s*$"
+
         )
 
-        st.download_button(
-            "📥 Скачать готовый текст TXT",
-            data=result["generated_text"],
-            file_name="ai_digital_studio_result.txt",
-            mime="text/plain",
-            use_container_width=True
-        )
+        matches = list(re.finditer(pattern, generated_text))
+
+        variants = []
+
+        for i, match in enumerate(matches):
+
+            start = match.end()
+
+            if i + 1 < len(matches):
+
+                end = matches[i + 1].start()
+
+            else:
+
+                end = len(generated_text)
+
+            variant_text = generated_text[start:end].strip()
+
+            if variant_text:
+
+                title = (
+
+                    f"Вариант {match.group(1)} — "
+
+                    f"{match.group(2).capitalize()}"
+
+                )
+
+                variants.append((title, variant_text))
+
+        # Если Gemini изменил формат заголовков
+
+        # показываем весь результат, чтобы ничего не потерять
+
+        if not variants:
+
+            variants = [
+
+                ("Готовый контент от Gemini", generated_text)
+
+            ]
+
+        # Отображаем каждый вариант отдельно
+
+        for number, (title, variant_text) in enumerate(variants, start=1):
+
+            with st.container(border=True):
+
+                st.subheader(title)
+
+                # Блок с возможностью копирования
+
+                st.code(variant_text, language="text")
+
+                # Отдельное скачивание каждого варианта
+
+                st.download_button(
+
+                    label=f"📥 Скачать вариант {number}",
+
+                    data=variant_text,
+
+                    file_name=f"ai_digital_studio_variant_{number}.txt",
+
+                    mime="text/plain",
+
+                    use_container_width=True,
+
+                    key=f"download_variant_{number}"
+
+                )
+
+        # Исходный запрос
 
         with st.expander("Посмотреть исходный запрос"):
+
             st.code(result["prompt"], language="text")
 
 
