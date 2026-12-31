@@ -1,3 +1,4 @@
+
 import re
 import streamlit as st
 from google import genai
@@ -5,7 +6,7 @@ import json
 from datetime import datetime
 
 # =====================================
-# AI DIGITAL STUDIO v0.8
+# AI DIGITAL STUDIO v0.8.1
 # UNIVERSAL CONTENT STUDIO
 # =====================================
 
@@ -18,7 +19,7 @@ st.set_page_config(
 # ---------- НАСТРОЙКИ ----------
 
 st.title("🚀 AI Digital Studio")
-st.caption("Universal Content Studio | Version 0.8")
+st.caption("Universal Content Studio | Version 0.8.1")
 
 st.write(
     "Создавайте профессиональный коммерческий "
@@ -27,6 +28,24 @@ st.write(
 
 st.divider()
 
+# ---------- ПОДКЛЮЧЕНИЕ GEMINI ----------
+
+def get_client():
+    api_key = st.secrets["GEMINI_API_KEY"]
+    return genai.Client(api_key=api_key)
+
+
+def generate_ai_text(prompt):
+    client = get_client()
+
+    response = client.models.generate_content(
+        model="gemini-3.5-flash-lite",
+        contents=prompt
+    )
+
+    return response.text
+
+
 # ---------- СОСТОЯНИЕ ПРИЛОЖЕНИЯ ----------
 
 if "history" not in st.session_state:
@@ -34,6 +53,7 @@ if "history" not in st.session_state:
 
 if "last_result" not in st.session_state:
     st.session_state.last_result = None
+
 
 # ---------- ТИПЫ КОНТЕНТА ----------
 
@@ -57,11 +77,13 @@ content_types = {
         "Подготовь вежливый и профессиональный ответ клиенту."
 }
 
+
 # ---------- ВКЛАДКИ ----------
 
 tab_create, tab_history = st.tabs(
     ["✨ Создать контент", "📚 История"]
 )
+
 
 # =====================================
 # ВКЛАДКА 1. СОЗДАНИЕ КОНТЕНТА
@@ -138,10 +160,8 @@ with tab_create:
             use_container_width=True
         )
 
-    # ---------- ОБРАБОТКА ----------
 
-
-    # ---------- ОБРАБОТКА И ГЕНЕРАЦИЯ ----------
+    # ---------- ГЕНЕРАЦИЯ ----------
 
     if submitted:
 
@@ -202,24 +222,16 @@ with tab_create:
 """
 
             try:
-                # Получаем секретный ключ
-                api_key = st.secrets["GEMINI_API_KEY"]
 
-                # Создаём подключение к Gemini
-                client = genai.Client(api_key=api_key)
-
-                # Отправляем запрос нейросети
                 with st.spinner("Gemini создаёт твой контент..."):
 
-                    response = client.models.generate_content(
-                        model="gemini-3.5-flash-lite",
-                        contents=prompt
-                    )
-
-                    generated_text = response.text
+                    generated_text = generate_ai_text(prompt)
 
                 if not generated_text:
-                    st.error("Gemini не вернул текст. Попробуй ещё раз.")
+
+                    st.error(
+                        "Gemini не вернул текст. Попробуй ещё раз."
+                    )
 
                 else:
 
@@ -234,25 +246,35 @@ with tab_create:
                         "prompt": prompt,
                         "generated_text": generated_text,
                         "facts": facts,
-                        "price": price
+                        "price": price,
+                        "assessments": {},
+                        "improvements": {},
+                        "improvement_assessments": {}
                     }
 
                     st.session_state.history.insert(0, result)
+
                     st.session_state.last_result = result
 
-                    st.success("Gemini успешно создал контент!")
+                    st.success(
+                        "Gemini успешно создал контент!"
+                    )
 
             except Exception as e:
+
                 st.error("Не удалось подключиться к Gemini.")
+
                 st.caption(
                     "Проверь API-ключ, доступность модели "
                     "и настройки приложения."
                 )
+
                 st.code(str(e))
 
-    # ---------- ПОКАЗ РЕЗУЛЬТАТА ----------
 
-     # ---------- ПОКАЗ РЕЗУЛЬТАТОВ ----------
+    # =====================================
+    # ПОКАЗ РЕЗУЛЬТАТОВ
+    # =====================================
 
     if st.session_state.last_result:
 
@@ -264,17 +286,17 @@ with tab_create:
 
         st.header("3. Готовый контент от Gemini")
 
-        # Находим заголовки трёх вариантов
+
+        # ---------- РАЗДЕЛЕНИЕ ВАРИАНТОВ ----------
 
         pattern = (
-
             r"(?im)^\s*ВАРИАНТ\s*([123])\s*[—–-]\s*"
-
             r"(НЕЙТРАЛЬНЫЙ|ПРОДАЮЩИЙ|КРАТКИЙ)\s*$"
-
         )
 
-        matches = list(re.finditer(pattern, generated_text))
+        matches = list(
+            re.finditer(pattern, generated_text)
+        )
 
         variants = []
 
@@ -283,11 +305,8 @@ with tab_create:
             start = match.end()
 
             if i + 1 < len(matches):
-
                 end = matches[i + 1].start()
-
             else:
-
                 end = len(generated_text)
 
             variant_text = generated_text[start:end].strip()
@@ -295,57 +314,58 @@ with tab_create:
             if variant_text:
 
                 title = (
-
                     f"Вариант {match.group(1)} — "
-
                     f"{match.group(2).capitalize()}"
-
                 )
 
-                variants.append((title, variant_text))
+                variants.append(
+                    (title, variant_text)
+                )
 
-        # Если Gemini изменил формат заголовков
 
-        # показываем весь результат, чтобы ничего не потерять
+        # ---------- РЕЗЕРВНЫЙ ВАРИАНТ ----------
 
         if not variants:
 
             variants = [
-
-                ("Готовый контент от Gemini", generated_text)
-
+                (
+                    "Готовый контент от Gemini",
+                    generated_text
+                )
             ]
 
-        # Отображаем каждый вариант отдельно
 
-        for number, (title, variant_text) in enumerate(variants, start=1):
+        # ---------- ОТОБРАЖЕНИЕ ВАРИАНТОВ ----------
+
+        for number, (title, variant_text) in enumerate(
+            variants,
+            start=1
+        ):
 
             with st.container(border=True):
 
                 st.subheader(title)
 
-                # Блок с возможностью копирования
-
-                st.code(variant_text, language="text")
-
-                # Отдельное скачивание каждого варианта
+                st.code(
+                    variant_text,
+                    language="text"
+                )
 
                 st.download_button(
-
                     label=f"📥 Скачать вариант {number}",
-
                     data=variant_text,
-
-                    file_name=f"ai_digital_studio_variant_{number}.txt",
-
+                    file_name=(
+                        f"ai_digital_studio_variant_{number}.txt"
+                    ),
                     mime="text/plain",
-
                     use_container_width=True,
-
                     key=f"download_variant_{number}"
-
                 )
-                # ---------- ОЦЕНКА КАЧЕСТВА ----------
+
+
+                # =====================================
+                # ОЦЕНКА КАЧЕСТВА
+                # =====================================
 
                 result.setdefault("assessments", {})
 
@@ -406,33 +426,41 @@ with tab_create:
 """
 
                     try:
-                        api_key = st.secrets["GEMINI_API_KEY"]
-                        client = genai.Client(api_key=api_key)
 
-                        with st.spinner("Gemini проверяет текст..."):
+                        with st.spinner(
+                            "Gemini проверяет текст..."
+                        ):
 
-                            evaluation_response = client.models.generate_content(
-                                model="gemini-3.5-flash-lite",
-                                contents=evaluation_prompt
+                            evaluation_text = generate_ai_text(
+                                evaluation_prompt
                             )
 
-                        evaluation_text = evaluation_response.text
-
                         if evaluation_text:
-                            result["assessments"][number] = evaluation_text
-                            st.success("Оценка готова!")
-                        else:
-                            st.warning("Gemini не вернул оценку.")
 
-                    except Exception:
+                            result["assessments"][number] = (
+                                evaluation_text
+                            )
+
+                            st.success("Оценка готова!")
+
+                        else:
+
+                            st.warning(
+                                "Gemini не вернул оценку."
+                            )
+
+                    except Exception as e:
+
                         st.error(
-                            "Не удалось оценить текст. "
-                            "Проверь подключение к Gemini."
+                            "Не удалось оценить текст."
                         )
 
-                                # ---------- УЛУЧШЕНИЕ ТЕКСТА ----------
+                        st.caption(str(e))
 
-                result.setdefault("improvements", {})
+
+                # =====================================
+                # ПОКАЗ ОЦЕНКИ
+                # =====================================
 
                 if number in result["assessments"]:
 
@@ -440,7 +468,19 @@ with tab_create:
                         "📊 Результаты оценки качества",
                         expanded=True
                     ):
-                        st.markdown(result["assessments"][number])
+
+                        st.markdown(
+                            result["assessments"][number]
+                        )
+
+
+                # =====================================
+                # УЛУЧШЕНИЕ ТЕКСТА
+                # =====================================
+
+                result.setdefault("improvements", {})
+
+                if number in result["assessments"]:
 
                     if st.button(
                         "✨ Улучшить текст",
@@ -482,45 +522,51 @@ with tab_create:
 """
 
                         try:
-                            api_key = st.secrets["GEMINI_API_KEY"]
-                            client = genai.Client(api_key=api_key)
 
                             with st.spinner(
                                 "Gemini улучшает текст..."
                             ):
 
-                                improvement_response = client.models.generate_content(
-                                    model="gemini-3.5-flash-lite",
-                                    contents=improvement_prompt
+                                improved_text = generate_ai_text(
+                                    improvement_prompt
                                 )
-
-                            improved_text = improvement_response.text
 
                             if improved_text:
 
-                                result["improvements"][number] = improved_text
+                                result["improvements"][number] = (
+                                    improved_text
+                                )
 
                                 st.success(
                                     "Текст успешно улучшен!"
                                 )
 
                             else:
+
                                 st.warning(
                                     "Gemini не вернул улучшенный текст."
                                 )
 
-                        except Exception:
+                        except Exception as e:
+
                             st.error(
-                                "Не удалось улучшить текст. "
-                                "Проверь подключение к Gemini."
+                                "Не удалось улучшить текст."
                             )
 
-                # ---------- ПОКАЗ УЛУЧШЕННОЙ ВЕРСИИ ----------
+                            st.caption(str(e))
+
+
+                # =====================================
+                # ПОКАЗ УЛУЧШЕННОЙ ВЕРСИИ
+                # =====================================
 
                 if number in result["improvements"]:
 
                     st.divider()
-                    st.subheader("✨ Улучшенная версия")
+
+                    st.subheader(
+                        "✨ Улучшенная версия"
+                    )
 
                     improved_text = result["improvements"][number]
 
@@ -532,19 +578,30 @@ with tab_create:
                     st.download_button(
                         "📥 Скачать улучшенный текст",
                         data=improved_text,
-                        file_name=f"improved_variant_{number}.txt",
+                        file_name=(
+                            f"improved_variant_{number}.txt"
+                        ),
                         mime="text/plain",
                         use_container_width=True,
                         key=f"download_improved_{number}"
                     )
 
-                    result.setdefault("improvement_assessments", {})
+
+                    # =====================================
+                    # ПОВТОРНАЯ ОЦЕНКА
+                    # =====================================
+
+                    result.setdefault(
+                        "improvement_assessments",
+                        {}
+                    )
 
                     if st.button(
                         "🔄 Повторно оценить качество",
                         key=f"reassess_variant_{number}",
                         use_container_width=True
                     ):
+
                         reassessment_prompt = f"""
 Ты профессиональный редактор коммерческих текстов.
 
@@ -568,28 +625,65 @@ with tab_create:
 Не придумывай факты и не требуй рекламных обещаний.
 """
 
-                        with st.spinner("Повторно оцениваем текст..."):
-                            try:
-                                response = client.models.generate_content(
-                                    model="gemini-3.5-flash-lite",
-                                    contents=reassessment_prompt
+                        try:
+
+                            with st.spinner(
+                                "Повторно оцениваем текст..."
+                            ):
+
+                                reassessment_text = (
+                                    generate_ai_text(
+                                        reassessment_prompt
+                                    )
                                 )
 
-                                result["improvement_assessments"][number] = response.text
+                            if reassessment_text:
 
-                            except Exception as e:
-                                st.error(f"Ошибка повторной оценки: {e}")
+                                result[
+                                    "improvement_assessments"
+                                ][number] = reassessment_text
+
+                                st.success(
+                                    "Повторная оценка завершена!"
+                                )
+
+                            else:
+
+                                st.warning(
+                                    "Gemini не вернул результат оценки."
+                                )
+
+                        except Exception as e:
+
+                            st.error(
+                                f"Ошибка повторной оценки: {e}"
+                            )
+
+
+                    # ---------- ПОКАЗ ПОВТОРНОЙ ОЦЕНКИ ----------
 
                     if number in result["improvement_assessments"]:
-                        with st.expander("📊 Повторная оценка улучшенного текста"):
+
+                        with st.expander(
+                            "📊 Повторная оценка улучшенного текста",
+                            expanded=True
+                        ):
+
                             st.markdown(
-                                result["improvement_assessments"][number]
+                                result[
+                                    "improvement_assessments"
+                                ][number]
                             )
-        # Исходный запрос
+
+
+        # ---------- ИСХОДНЫЙ ЗАПРОС ----------
 
         with st.expander("Посмотреть исходный запрос"):
 
-            st.code(result["prompt"], language="text")
+            st.code(
+                result["prompt"],
+                language="text"
+            )
 
 
 # =====================================
@@ -617,8 +711,15 @@ with tab_history:
                 f"{item['name']} — {item['type']} | {item['date']}"
             ):
 
-                st.write("**Площадка:**", item["platform"])
-                st.write("**Стиль:**", item["tone"])
+                st.write(
+                    "**Площадка:**",
+                    item["platform"]
+                )
+
+                st.write(
+                    "**Стиль:**",
+                    item["tone"]
+                )
 
                 st.code(
                     item["prompt"],
@@ -633,7 +734,8 @@ with tab_history:
                     key=f"download_{index}"
                 )
 
-        # ---------- ЭКСПОРТ ----------
+
+        # ---------- ЭКСПОРТ ИСТОРИИ ----------
 
         st.divider()
 
@@ -651,7 +753,8 @@ with tab_history:
             use_container_width=True
         )
 
-        # ---------- ОЧИСТКА ----------
+
+        # ---------- ОЧИСТКА ИСТОРИИ ----------
 
         if st.button(
             "🗑 Очистить историю",
@@ -659,6 +762,7 @@ with tab_history:
         ):
 
             st.session_state.history = []
+
             st.session_state.last_result = None
 
             st.rerun()
@@ -670,6 +774,7 @@ with tab_history:
             "Создай первый материал!"
         )
 
+
 # =====================================
 # ПОДВАЛ
 # =====================================
@@ -677,5 +782,5 @@ with tab_history:
 st.divider()
 
 st.caption(
-    "AI Digital Studio © 2026 | Version 0.8"
+    "AI Digital Studio © 2026 | Version 0.8.1"
 )
