@@ -1,4 +1,4 @@
-
+from supabase import create_client
 import re
 import streamlit as st
 from google import genai
@@ -36,6 +36,13 @@ def get_client():
 
 
 def generate_ai_text(prompt):
+    # ---------- ПОДКЛЮЧЕНИЕ SUPABASE ----------
+
+def get_supabase_client():
+    return create_client(
+        st.secrets["SUPABASE_URL"],
+        st.secrets["SUPABASE_KEY"]
+    )
     client = get_client()
 
     response = client.models.generate_content(
@@ -53,6 +60,209 @@ if "history" not in st.session_state:
 
 if "last_result" not in st.session_state:
     st.session_state.last_result = None
+    # ---------- СОСТОЯНИЕ АВТОРИЗАЦИИ ----------
+
+if "supabase_access_token" not in st.session_state:
+    st.session_state.supabase_access_token = None
+
+if "supabase_refresh_token" not in st.session_state:
+    st.session_state.supabase_refresh_token = None
+
+if "user_id" not in st.session_state:
+    st.session_state.user_id = None
+
+
+# ---------- ВОССТАНОВЛЕНИЕ СЕССИИ ----------
+
+db = get_supabase_client()
+
+if (
+    st.session_state.supabase_access_token
+    and st.session_state.supabase_refresh_token
+):
+
+    try:
+        restored = db.auth.set_session(
+            st.session_state.supabase_access_token,
+            st.session_state.supabase_refresh_token
+        )
+
+        if restored.session:
+            st.session_state.supabase_access_token = (
+                restored.session.access_token
+            )
+
+            st.session_state.supabase_refresh_token = (
+                restored.session.refresh_token
+            )
+
+            if restored.user:
+                st.session_state.user_id = restored.user.id
+
+    except Exception:
+        st.session_state.supabase_access_token = None
+        st.session_state.supabase_refresh_token = None
+        st.session_state.user_id = None
+        # ---------- АВТОРИЗАЦИЯ ----------
+
+if not st.session_state.supabase_access_token:
+
+
+
+    st.subheader("Вход в аккаунт")
+
+    login_tab, register_tab = st.tabs(
+        ["Войти", "Регистрация"]
+    )
+
+    # ---------- ВХОД ----------
+
+    with login_tab:
+
+        with st.form("login_form"):
+
+            email = st.text_input("Электронная почта")
+
+            password = st.text_input(
+                "Пароль",
+                type="password"
+            )
+
+            login_submitted = st.form_submit_button(
+                "Войти",
+                use_container_width=True
+            )
+
+        if login_submitted:
+
+            try:
+                response = db.auth.sign_in_with_password({
+                    "email": email,
+                    "password": password
+                })
+
+                session = response.session
+
+                if session:
+
+                    st.session_state.supabase_access_token = (
+                        session.access_token
+                    )
+
+                    st.session_state.supabase_refresh_token = (
+                        session.refresh_token
+                    )
+
+                    st.session_state.user_id = response.user.id
+
+                    st.success("Вход выполнен!")
+
+                    st.rerun()
+
+            except Exception as e:
+
+                st.error("Не удалось войти.")
+
+                st.caption(str(e))
+
+    # ---------- РЕГИСТРАЦИЯ ----------
+
+    with register_tab:
+
+        with st.form("register_form"):
+
+            new_email = st.text_input(
+                "Электронная почта",
+                key="register_email"
+            )
+
+            new_password = st.text_input(
+                "Пароль",
+                type="password",
+                key="register_password"
+            )
+
+            confirm_password = st.text_input(
+                "Повторите пароль",
+                type="password"
+            )
+
+            register_submitted = st.form_submit_button(
+                "Создать аккаунт",
+                use_container_width=True
+            )
+
+        if register_submitted:
+
+            if not new_email.strip():
+                st.error("Укажи электронную почту.")
+
+            elif len(new_password) < 6:
+                st.error("Пароль должен содержать минимум 6 символов.")
+
+            elif new_password != confirm_password:
+                st.error("Пароли не совпадают.")
+
+            else:
+
+                try:
+                    response = db.auth.sign_up({
+                        "email": new_email,
+                        "password": new_password
+                    })
+
+                    if response.session:
+
+                        st.session_state.supabase_access_token = (
+                            response.session.access_token
+                        )
+
+                        st.session_state.supabase_refresh_token = (
+                            response.session.refresh_token
+                        )
+
+                        st.session_state.user_id = response.user.id
+
+                        st.success("Аккаунт создан!")
+
+                        st.rerun()
+
+                    else:
+
+                        st.success(
+                            "Регистрация началась! "
+                            "Проверь почту и подтверди адрес, "
+                            "затем войди в аккаунт."
+                        )
+
+                except Exception as e:
+
+                    st.error("Не удалось создать аккаунт.")
+
+                    st.caption(str(e))
+
+    st.stop()
+
+
+# ---------- ВЫХОД ИЗ АККАУНТА ----------
+
+with st.sidebar:
+
+    st.write("👤 Личный кабинет")
+
+    if st.button("Выйти из аккаунта"):
+
+        try:
+            db.auth.sign_out()
+        finally:
+            st.session_state.supabase_access_token = None
+            st.session_state.supabase_refresh_token = None
+            st.session_state.user_id = None
+
+            st.session_state.history = []
+            st.session_state.last_result = None
+
+            st.rerun()
 
 
 # ---------- ТИПЫ КОНТЕНТА ----------
