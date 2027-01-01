@@ -36,7 +36,17 @@ def get_client():
 
 
 def generate_ai_text(prompt):
-    # ---------- ПОДКЛЮЧЕНИЕ SUPABASE ----------
+    client = get_client()
+
+    response = client.models.generate_content(
+        model="gemini-3.5-flash-lite",
+        contents=prompt
+    )
+
+    return response.text
+
+
+# ---------- ПОДКЛЮЧЕНИЕ SUPABASE ----------
 
 def get_supabase_client():
     return create_client(
