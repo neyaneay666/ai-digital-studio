@@ -499,28 +499,30 @@ with tab_create:
                         "improvement_assessments": {}
                     }
 
-                    st.session_state.history.insert(0, result)
+                                        st.session_state.history.insert(0, result)
+
                     # ---------- СОХРАНЕНИЕ В SUPABASE ----------
 
-try:
+                    try:
 
-    db.table("generations").insert({
-        "owner_id": st.session_state.user_id,
-        "payload": result
-    }).execute()
+                        db.table("generations").insert({
+                            "owner_id": st.session_state.user_id,
+                            "payload": result
+                        }).execute()
 
-except Exception as e:
+                    except Exception as e:
 
-    st.warning(
-        "Контент создан, но не удалось сохранить его в облаке."
-    )
+                        st.warning(
+                            "Контент создан, но не удалось сохранить его в облаке."
+                        )
 
-    st.caption(str(e))
+                        st.caption(str(e))
 
                     st.session_state.last_result = result
 
                     st.success(
                         "Gemini успешно создал контент!"
+                    )
                     )
 
             except Exception as e:
