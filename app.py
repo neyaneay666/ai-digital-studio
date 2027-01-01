@@ -272,8 +272,35 @@ with st.sidebar:
             st.session_state.history = []
             st.session_state.last_result = None
 
+            st.session_state.cloud_history_loaded = False
+            
             st.rerun()
+# ---------- ЗАГРУЗКА ОБЛАЧНОЙ ИСТОРИИ ----------
 
+if not st.session_state.get("cloud_history_loaded", False):
+
+    try:
+
+        response = (
+            db.table("generations")
+            .select("payload")
+            .eq("owner_id", st.session_state.user_id)
+            .order("created_at", desc=True)
+            .execute()
+        )
+
+        st.session_state.history = [
+            item["payload"]
+            for item in response.data
+        ]
+
+        st.session_state.cloud_history_loaded = True
+
+    except Exception as e:
+
+        st.error("Не удалось загрузить облачную историю.")
+
+        st.caption(str(e))
 
 # ---------- ТИПЫ КОНТЕНТА ----------
 
@@ -473,6 +500,22 @@ with tab_create:
                     }
 
                     st.session_state.history.insert(0, result)
+                    # ---------- СОХРАНЕНИЕ В SUPABASE ----------
+
+try:
+
+    db.table("generations").insert({
+        "owner_id": st.session_state.user_id,
+        "payload": result
+    }).execute()
+
+except Exception as e:
+
+    st.warning(
+        "Контент создан, но не удалось сохранить его в облаке."
+    )
+
+    st.caption(str(e))
 
                     st.session_state.last_result = result
 
@@ -977,22 +1020,30 @@ with tab_history:
         # ---------- ОЧИСТКА ИСТОРИИ ----------
 
         if st.button(
-            "🗑 Очистить историю",
-            use_container_width=True
-        ):
+    "🗑 Очистить историю",
+    use_container_width=True
+):
 
-            st.session_state.history = []
+    try:
 
-            st.session_state.last_result = None
+        db.table("generations").delete().eq(
+            "owner_id",
+            st.session_state.user_id
+        ).execute()
 
-            st.rerun()
+        st.session_state.history = []
 
-    else:
+        st.session_state.last_result = None
 
-        st.info(
-            "История пока пустая. "
-            "Создай первый материал!"
-        )
+        st.success("Облачная история очищена.")
+
+        st.rerun()
+
+    except Exception as e:
+
+        st.error("Не удалось очистить историю.")
+
+        st.caption(str(e))
 
 
 # =====================================
